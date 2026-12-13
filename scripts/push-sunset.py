@@ -108,6 +108,17 @@ def split_message_bytes(text, limit=WECOM_CONTENT_LIMIT):
     return chunks
 
 
+def format_for_wechat(report):
+    """Server酱的微信渲染会折叠单个换行，用空行分隔每一行。"""
+    lines = []
+    for line in report.splitlines():
+        line = line.strip()
+        if not line or set(line) == {"━"}:
+            continue
+        lines.append(line)
+    return "\n\n".join(lines)
+
+
 def post_body(url, body, content_type, max_retries=3):
     """发送 POST 请求并解析 JSON 响应。"""
     request = urllib.request.Request(
@@ -329,7 +340,9 @@ def main():
         )
         try:
             if channel == "serverchan":
-                send_serverchan(serverchan_sendkey, title, report)
+                send_serverchan(
+                    serverchan_sendkey, title, format_for_wechat(report)
+                )
             elif channel == "pushplus":
                 send_pushplus(pushplus_token, title, report)
             else:
