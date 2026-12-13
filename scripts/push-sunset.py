@@ -3,17 +3,18 @@
 晚霞预测 — 微信推送入口
 
 预测一个或多个位置的晚霞质量，并推送到微信。
-个人微信没有官方机器人接口，默认通过 PushPlus 转发；也支持企业微信群机器人。
+个人微信没有官方机器人接口，默认通过 Server酱 转发；也支持 PushPlus、企业微信群机器人。
 
-渠道自动检测顺序: PushPlus > 企业微信群机器人
+渠道自动检测顺序: Server酱 > PushPlus > 企业微信群机器人
 
 用法:
     python scripts/push-sunset.py --location 广州塔 --dry-run
-    PUSHPLUS_TOKEN=... python scripts/push-sunset.py --location 广州塔
+    SERVERCHAN_SENDKEY=... python scripts/push-sunset.py --location 广州塔
     WECOM_WEBHOOK_URL=... python scripts/push-sunset.py --channel wecom
 
 环境变量:
-    PUSHPLUS_TOKEN       — PushPlus token（推送到个人微信，优先）
+    SERVERCHAN_SENDKEY   — Server酱 SendKey（推送到个人微信，免费额度优先）
+    PUSHPLUS_TOKEN       — PushPlus token（备选）
     WECOM_WEBHOOK_URL    — 企业微信群机器人 Webhook（备选）
     SUNSET_LOCATIONS     — 默认位置，多个用逗号分隔（可选，默认 "广州塔"）
     SUNSET_DATE          — 预测日期 YYYY-MM-DD（可选，默认今天）
@@ -28,12 +29,14 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PREDICT_SCRIPT = ROOT / "scripts" / "predict-sunset.py"
 PUSHPLUS_API = "https://www.pushplus.plus/send"
+SERVERCHAN_API = "https://sctapi.ftqq.com/{sendkey}.send"
 WECOM_CONTENT_LIMIT = 3800
 DEFAULT_LOCATION = "广州塔"
 
@@ -105,15 +108,14 @@ def split_message_bytes(text, limit=WECOM_CONTENT_LIMIT):
     return chunks
 
 
-def post_json(url, payload, max_retries=3):
-    """发送 JSON POST 请求，返回解析后的响应。"""
-    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+def post_body(url, body, content_type, max_retries=3):
+    """发送 POST 请求并解析 JSON 响应。"""
     request = urllib.request.Request(
         url,
         data=body,
         method="POST",
         headers={
-            "Content-Type": "application/json; charset=utf-8",
+            "Content-Type": content_type,
             "User-Agent": "sunset-prediction/2.0",
         },
     )
@@ -143,6 +145,40 @@ def post_json(url, payload, max_retries=3):
     raise RuntimeError("推送接口请求失败")
 
 
+def post_json(url, payload, max_retries=3):
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    return post_body(
+        url, body, "application/json; charset=utf-8", max_retries=max_retries
+    )
+
+
+def post_form(url, payload, max_retries=3):
+    body = urllib.parse.urlencode(payload).encode("utf-8")
+    return post_body(
+        url,
+        body,
+        "application/x-www-form-urlencoded; charset=utf-8",
+        max_retries=max_retries,
+    )
+
+
+def send_serverchan(sendkey, title, content):
+    """通过 Server酱发送到个人微信。"""
+    response = post_form(SERVERCHAN_API.format(sendkey=sendkey), {
+        "title": title[:32],
+        "desp": content,
+    })
+    if response.get("code") != 0:
+        raise RuntimeError(
+            f"Server酱返回错误: {response.get('code')} {response.get('message', '')}"
+        )
+    data = response.get("data")
+    if isinstance(data, dict) and data.get("errno", 0) != 0:
+        raise RuntimeError(
+            f"Server酱返回错误: {data.get('errno')} {data.get('error', '')}"
+        )
+
+
 def send_pushplus(token, title, content):
     """通过 PushPlus 发送到个人微信。"""
     response = post_json(PUSHPLUS_API, {
@@ -169,10 +205,12 @@ def send_wecom(webhook_url, content):
         )
 
 
-def resolve_channel(requested, pushplus_token, wecom_url):
+def resolve_channel(requested, serverchan_sendkey, pushplus_token, wecom_url):
     """确定推送渠道；auto 时按可用凭证选择。"""
     if requested != "auto":
         return requested
+    if serverchan_sendkey:
+        return "serverchan"
     if pushplus_token:
         return "pushplus"
     if wecom_url:
@@ -201,17 +239,24 @@ def main():
         choices=["sunset", "sunrise"], help="预测晚霞或朝霞",
     )
     parser.add_argument(
-        "--channel", default="auto", choices=["auto", "pushplus", "wecom"],
+        "--channel", default="auto",
+        choices=["auto", "serverchan", "pushplus", "wecom"],
         help="推送渠道（默认自动检测）",
     )
     parser.add_argument("--dry-run", action="store_true", help="只打印报告，不发送")
     args = parser.parse_args()
 
+    serverchan_sendkey = os.environ.get("SERVERCHAN_SENDKEY", "").strip()
     pushplus_token = os.environ.get("PUSHPLUS_TOKEN", "").strip()
     wecom_url = os.environ.get("WECOM_WEBHOOK_URL", "").strip()
-    channel = resolve_channel(args.channel, pushplus_token, wecom_url)
+    channel = resolve_channel(
+        args.channel, serverchan_sendkey, pushplus_token, wecom_url
+    )
 
     if not args.dry_run:
+        if channel == "serverchan" and not serverchan_sendkey:
+            print("❌ 未配置 SERVERCHAN_SENDKEY。", file=sys.stderr)
+            return 1
         if channel == "pushplus" and not pushplus_token:
             print("❌ 未配置 PUSHPLUS_TOKEN。", file=sys.stderr)
             return 1
@@ -220,8 +265,8 @@ def main():
             return 1
         if channel is None:
             print(
-                "❌ 未配置微信推送凭证。请设置 PUSHPLUS_TOKEN（个人微信）"
-                " 或 WECOM_WEBHOOK_URL（企业微信群机器人），"
+                "❌ 未配置微信推送凭证。请设置 SERVERCHAN_SENDKEY（个人微信，免费）"
+                "、PUSHPLUS_TOKEN 或 WECOM_WEBHOOK_URL，"
                 "或使用 --dry-run 仅预览。",
                 file=sys.stderr,
             )
@@ -283,7 +328,9 @@ def main():
             f"{location} 晚霞 {result['quality']:.0%}"
         )
         try:
-            if channel == "pushplus":
+            if channel == "serverchan":
+                send_serverchan(serverchan_sendkey, title, report)
+            elif channel == "pushplus":
                 send_pushplus(pushplus_token, title, report)
             else:
                 for chunk_index, chunk in enumerate(split_message_bytes(report)):

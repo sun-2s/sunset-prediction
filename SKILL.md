@@ -126,7 +126,7 @@ python3 predict-sunset.py --lat 30.27 --lng 120.15       # 精确坐标
 
 ### Cron 自动推送
 ```bash
-每天 12:00 → 预测今晚晚霞 → 微信（PushPlus）
+每天 12:00 → 预测今晚晚霞 → 微信（Server酱）
 ```
 
 ### 嵌入代码

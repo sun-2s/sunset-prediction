@@ -38,6 +38,7 @@ jobs:
 
       - name: 预测并推送
         env:
+          SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
           PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
           WECOM_WEBHOOK_URL: ${{ secrets.WECOM_WEBHOOK_URL }}
           SUNSETHUE_API_KEY: ${{ secrets.SUNSETHUE_API_KEY }}

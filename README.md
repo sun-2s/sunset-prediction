@@ -56,13 +56,14 @@ python scripts/predict-sunset.py --location 广州塔 --discord
 
 仓库内置 GitHub Actions 工作流，每天北京时间 **12:00** 自动预测**广州塔**晚霞并推送到微信。
 
-个人微信没有官方机器人接口，工作流默认通过 [PushPlus](https://www.pushplus.plus/)
-转发到微信，也兼容企业微信群机器人。
+个人微信没有官方机器人接口，工作流默认通过 [Server酱](https://sct.ftqq.com/)
+转发到微信。Server酱免费额度为每天 5 条，日报每天 1 条足够。
 
-1. 微信扫码登录 PushPlus，复制 token，并关注公众号“pushplus推送加”
+1. 微信扫码登录 Server酱，复制 SendKey，并关注公众号“Server酱”
 2. 打开仓库的 `Settings → Secrets and variables → Actions`，添加 Secret：
-   - `PUSHPLUS_TOKEN`（个人微信，必填）
-   - `WECOM_WEBHOOK_URL`（可选，企业微信群机器人；未设置 PushPlus 时使用）
+   - `SERVERCHAN_SENDKEY`（个人微信，必填，免费）
+   - `PUSHPLUS_TOKEN`（可选，PushPlus 目前需要实名/付费）
+   - `WECOM_WEBHOOK_URL`（可选，企业微信群机器人）
    - `SUNSETHUE_API_KEY`（可选，启用 Sunsethue 引擎）
 3. 在 `Variables` 中添加 `SUNSET_LOCATIONS`（可选），默认 `广州塔`；多个位置用逗号分隔
 4. 打开 `Actions → 晚霞定时推送 → Run workflow`，先手动运行一次验证
@@ -75,7 +76,7 @@ python scripts/predict-sunset.py --location 广州塔 --discord
 
 ```bash
 python scripts/push-sunset.py --location 广州塔 --dry-run      # 只预览
-PUSHPLUS_TOKEN="..." python scripts/push-sunset.py --location 广州塔
+SERVERCHAN_SENDKEY="..." python scripts/push-sunset.py --location 广州塔
 ```
 
 ---
@@ -184,7 +185,7 @@ sunset-prediction/
 │   └── sunset-push.yml         ← 每天 12:00 定时推送到微信
 └── scripts/
     ├── predict-sunset.py       ← 核心脚本（双引擎，5因子模型）
-    └── push-sunset.py          ← 微信推送入口（PushPlus / 企业微信）
+    └── push-sunset.py          ← 微信推送入口（Server酱 / PushPlus / 企业微信）
 ```
 
 ---
