@@ -1,0 +1,46 @@
+name: 晚霞定时推送
+
+on:
+  schedule:
+    # GitHub Actions 使用 UTC；04:00 UTC = 12:00 北京时间
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      locations:
+        description: "位置，多个用逗号分隔（留空则使用仓库变量 SUNSET_LOCATIONS，默认广州塔）"
+        required: false
+        type: string
+      date:
+        description: "预测日期 YYYY-MM-DD（留空表示今天）"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sunset-push
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 预测并推送
+        env:
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          WECOM_WEBHOOK_URL: ${{ secrets.WECOM_WEBHOOK_URL }}
+          SUNSETHUE_API_KEY: ${{ secrets.SUNSETHUE_API_KEY }}
+          SUNSET_LOCATIONS: ${{ github.event.inputs.locations || vars.SUNSET_LOCATIONS || '广州塔' }}
+          SUNSET_DATE: ${{ github.event.inputs.date }}
+        run: python scripts/push-sunset.py

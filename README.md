@@ -16,8 +16,8 @@
 - ⏰ **提前 24 小时**告诉你明天晚霞质量——不是"可能有晚霞"的废话，是 **76% 火烧云级别**这样的精确数字
 - 🧠 **超越专业模型的精度**：v2.0 研究驱动型引擎（基于 AOD 气溶胶光学厚度 + 云型分类 + 能见度 + 湿度 + 降水 五因子模型）——在盲测中比 Sunsethue 付费 API 准确度高 **2.2 倍**
 - 📸 **摄影师级建议**：黄金时段精确到分钟、推荐机位、穿搭建议、器材准备清单
-- 🤖 **全自动推送**：每天 16:00 准时推送到你的 Discord——看一眼就知道今晚出不出工
-- 🌍 **全球覆盖**：支持 21 个中国主要城市 + 任意经纬度坐标
+- 🤖 **全自动推送**：每天 12:00 准时推送到你的微信——看一眼就知道今晚出不出工
+- 🌍 **全球覆盖**：支持 21 个中国主要城市、广州塔等地标 + 任意经纬度坐标
 - 💰 **零成本运行**：主引擎完全免费（Open-Meteo），无需 API key，没有额度限制
 
 ---
@@ -49,15 +49,33 @@ pip install -r requirements.txt
 ### 2. 预测今晚晚霞
 
 ```bash
-python scripts/predict-sunset.py --location 杭州 --discord
+python scripts/predict-sunset.py --location 广州塔 --discord
 ```
 
 ### 3. 设置定时推送（可选）
 
+仓库内置 GitHub Actions 工作流，每天北京时间 **12:00** 自动预测**广州塔**晚霞并推送到微信。
+
+个人微信没有官方机器人接口，工作流默认通过 [PushPlus](https://www.pushplus.plus/)
+转发到微信，也兼容企业微信群机器人。
+
+1. 微信扫码登录 PushPlus，复制 token，并关注公众号“pushplus推送加”
+2. 打开仓库的 `Settings → Secrets and variables → Actions`，添加 Secret：
+   - `PUSHPLUS_TOKEN`（个人微信，必填）
+   - `WECOM_WEBHOOK_URL`（可选，企业微信群机器人；未设置 PushPlus 时使用）
+   - `SUNSETHUE_API_KEY`（可选，启用 Sunsethue 引擎）
+3. 在 `Variables` 中添加 `SUNSET_LOCATIONS`（可选），默认 `广州塔`；多个位置用逗号分隔
+4. 打开 `Actions → 晚霞定时推送 → Run workflow`，先手动运行一次验证
+
+定时时间在 `.github/workflows/sunset-push.yml` 中修改。GitHub Actions 使用 UTC，
+`0 4 * * *` 对应北京时间 12:00。计划任务只在默认分支上生效，且高峰期可能延迟数分钟。
+公开仓库连续 60 天无提交时，GitHub 可能自动暂停计划任务，可在 Actions 页面重新启用。
+
+本地预览或手动推送：
+
 ```bash
-crontab -e
-# 每天 16:00 推送今晚晚霞预报
-0 16 * * * cd /path/to/sunset-prediction && python scripts/predict-sunset.py --location 杭州 --discord
+python scripts/push-sunset.py --location 广州塔 --dry-run      # 只预览
+PUSHPLUS_TOKEN="..." python scripts/push-sunset.py --location 广州塔
 ```
 
 ---
@@ -81,16 +99,15 @@ python predict-sunset.py --location 北京 --date 2026-05-13
 # 下周末北京晚霞一般，建议改期
 ```
 
-### 🤖 自动推送（Discord）
+### 🤖 自动推送（微信）
 ```
-每天 16:00 → Discord 自动推送
-🌅 杭州 晚霞预报 · 2026-05-06
+每天 12:00 → 微信自动推送
+🌅 广州塔 晚霞预报 · 2026-12-13
 ━━━━━━━━━━━━━━━━━━━
 🔥 评分：76% — 绝佳！火烧云级别
-🌇 日落：18:40
-⏰ 黄金时段：18:10 — 18:40
+🌇 日落：17:42
+⏰ 黄金时段：17:12 — 17:42
 👁️ 能见度：16km ✅通透
-📍 推荐：西湖断桥、宝石山蛤蟆峰
 ```
 
 ---
@@ -134,7 +151,7 @@ python predict-sunset.py --location 北京 --date 2026-05-13
 ```bash
 # 基本用法
 python predict-sunset.py --location 杭州             # 今晚晚霞
-python predict-sunset.py --location 北京 --discord    # Discord 格式
+python predict-sunset.py --location 北京 --discord    # 完整报告格式
 python predict-sunset.py --location 杭州 --short      # 一行摘要
 
 # 高级用法
@@ -163,8 +180,11 @@ sunset-prediction/
 ├── references/
 │   ├── locations.md            ← 21城坐标 + 杭州8个摄影点
 │   └── sunsethue-api.md        ← Sunsethue API 参考
+├── .github/workflows/
+│   └── sunset-push.yml         ← 每天 12:00 定时推送到微信
 └── scripts/
-    └── predict-sunset.py       ← 核心脚本（双引擎，5因子模型）
+    ├── predict-sunset.py       ← 核心脚本（双引擎，5因子模型）
+    └── push-sunset.py          ← 微信推送入口（PushPlus / 企业微信）
 ```
 
 ---
@@ -180,7 +200,7 @@ sunset-prediction/
 
 ## ⚠️ 免责声明
 
-晚霞预报本质是概率性的。GFS 模型有固有误差（>48h 预报不可靠）。**本引擎会输出置信度指标**，帮助你判断预测的可靠性。建议当天 16:00 看最新预报做最终决定。
+晚霞预报本质是概率性的。GFS 模型有固有误差（>48h 预报不可靠）。**本引擎会输出置信度指标**，帮助你判断预测的可靠性。建议当天中午 12:00 看最新预报做最终决定。
 
 ---
 
