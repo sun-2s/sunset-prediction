@@ -180,7 +180,7 @@ sunset-prediction/
 ├── requirements.txt                    ← 依赖
 ├── LICENSE                             ← MIT
 ├── references/
-│   ├── locations.md                    ← 21城坐标 + 杭州8个摄影点
+│   ├── locations.md                    ← 主要城市坐标 + 杭州8个摄影点
 │   └── sunsethue-api.md               ← API 文档参考
 └── scripts/
     └── predict-sunset.py               ← 核心脚本（638行，双引擎，5因子模型）

@@ -21,6 +21,7 @@
 | 西安 | 34.3416 | 108.9398 | Asia/Shanghai |
 | 厦门 | 24.4798 | 118.0894 | Asia/Shanghai |
 | 青岛 | 36.0671 | 120.3826 | Asia/Shanghai |
+| 济南 | 36.6512 | 117.1201 | Asia/Shanghai |
 | 大连 | 38.9140 | 121.6147 | Asia/Shanghai |
 | 昆明 | 25.0389 | 102.7183 | Asia/Shanghai |
 | 拉萨 | 29.6500 | 91.1000 | Asia/Shanghai |
