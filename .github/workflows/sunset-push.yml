@@ -1,9 +1,6 @@
 name: 晚霞定时推送
 
 on:
-  schedule:
-    # GitHub Actions 使用 UTC；04:00 UTC = 12:00 北京时间
-    - cron: "0 4 * * *"
   workflow_dispatch:
     inputs:
       locations:
